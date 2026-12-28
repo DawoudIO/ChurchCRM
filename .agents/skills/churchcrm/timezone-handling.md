@@ -50,7 +50,7 @@ const body = JSON.stringify(event, (_key, value) =>
 
 ### Cell clicks
 
-`info.start` is midnight UTC. Read `info.startStr` / `info.endStr`, which are already in the calendar tz (`"2026-04-24"` all-day, `"2026-04-24T09:00:00-04:00"` timed):
+Read `info.startStr` / `info.endStr`, which are already in the calendar tz (`"2026-04-24"` all-day, `"2026-04-24T09:00:00-04:00"` timed):
 
 ```js
 const event = {
@@ -59,37 +59,9 @@ const event = {
 };
 ```
 
-### Event Dates are markers
+### Event display and today
 
-`event.start`, `info.event.start` and `info.oldEvent.start` are marker Dates: their UTC components hold the wall-clock-in-tz (a 10 PM Detroit event has `getUTCHours() === 22` in any browser tz). Display them by reading UTC components:
-
-```js
-new Intl.DateTimeFormat(undefined, { timeZone: "UTC", /* ... */ }).format(event.start);
-// -> 10:00 PM, matching the calendar grid
-```
-
-### Today highlight
-
-Pass `now` built from the church tz so the highlighted day follows church time:
-
-```js
-const churchNow = (() => {
-  const tz = window.CRM.calendarJSArgs.sTimeZone;
-  if (!tz) return new Date();
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
-  }).formatToParts(new Date());
-  const get = (type) => parts.find((p) => p.type === type)?.value || "00";
-  const hh = get("hour") === "24" ? "00" : get("hour");
-  return new Date(`${get("year")}-${get("month")}-${get("day")}T${hh}:${get("minute")}:${get("second")}`);
-})();
-
-new FullCalendar.Calendar(el, {
-  timeZone: window.CRM.calendarJSArgs.sTimeZone || "local",
-  now: churchNow,
-});
-```
+Set FullCalendar's `timeZone` to the church zone and let its clock determine today. Event Dates represent instants. Display them with `calendar.formatDate(event.start, options)` so the grid and confirmation dialogs agree across browser time zones.
 
 ### Drag-drop
 
@@ -151,10 +123,8 @@ Render the markup with `id="eventTzNotice"` and toggle `d-none` in the day-type 
 ## Rules
 
 - Normalize Propel strings before `new Date()`
-- Display FullCalendar marker Dates through Intl with `timeZone: "UTC"`
 - Send wall-clock strings to the backend (`startStr` with the offset stripped)
 - Store wall-clock-in-`sTimeZone` in DATETIME columns
-- Read FullCalendar marker Dates with `getUTCHours()` / `getUTCDate()`
 - Carry `event.Start` / `event.End` as strings through to PHP
 
 ## When to use this card

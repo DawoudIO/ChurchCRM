@@ -11,41 +11,17 @@
  *      the administrator has switched on, already coloured per calendar;
  *   3. a click opens the detail panel below the grid rather than a dialog, so
  *      a phone simply scrolls to it.
- *
- * temporal-polyfill must be imported first: it sets globalThis.Temporal, which
- * FullCalendar reads at module load.
  */
-import "temporal-polyfill/global";
-import { Calendar } from "fullcalendar/all";
+import { Calendar, type EventClickInfo, type EventSourceFuncInfo } from "fullcalendar";
+import dayGridPlugin from "fullcalendar/daygrid";
+import listPlugin from "fullcalendar/list";
+import timeGridPlugin from "fullcalendar/timegrid";
 import "fullcalendar/skeleton.css";
 import { applyFcLocale } from "../common/fc-locale";
 import { calendarPrintSettings, strictMonthOptions } from "../common/fc-strict-month";
 import { type CalendarViews, calendarView, readOnlyToolbar, resolveFcTheme } from "../common/fc-theme";
 import { initCalendarSubscription } from "./portal-calendar-subscribe";
 import { reloadWhenSignedOut } from "./portal-session";
-
-/**
- * `fullcalendar/all` exports only `Calendar`, so the shapes FullCalendar hands
- * a callback are described here, narrowed to the parts this page reads. Where a
- * callback is passed straight to the Calendar constructor its parameters are
- * left to contextual typing instead, so FullCalendar's own (unexported) types
- * still check the call.
- */
-interface FcEventSourceArg {
-  startStr: string;
-  endStr: string;
-}
-
-interface FcEventClickArg {
-  jsEvent: { preventDefault(): void };
-  event: {
-    title: string;
-    start: Date | null;
-    end: Date | null;
-    allDay: boolean;
-    extendedProps: Record<string, unknown>;
-  };
-}
 
 /** What `src/portal/routes/calendar.php` puts on the page. */
 interface PortalCalendarConfig extends CalendarViews {
@@ -187,7 +163,7 @@ function setDetailRow(rowId: string, valueId: string, value: string): void {
  * as plain days because that is what the endpoint takes — sending an instant
  * would invite the browser's own time zone into a church-time calendar.
  */
-async function fetchEvents(url: string, info: FcEventSourceArg): Promise<PortalCalendarEvent[]> {
+async function fetchEvents(url: string, info: EventSourceFuncInfo): Promise<PortalCalendarEvent[]> {
   const query = new URLSearchParams({
     from: info.startStr.slice(0, 10),
     to: info.endStr.slice(0, 10),
@@ -213,7 +189,7 @@ async function fetchEvents(url: string, info: FcEventSourceArg): Promise<PortalC
  * locale and its configured time zone — so a member reading from another
  * country still sees the time the church means (timezone-handling.md).
  */
-function openDetail(calendar: Calendar, info: FcEventClickArg): void {
+function openDetail(calendar: Calendar, info: EventClickInfo): void {
   const panel = element(DETAIL_ID);
   if (!panel) {
     return;
@@ -273,7 +249,7 @@ function initCalendar(): void {
   const printSettings = calendarPrintSettings(grid, settings);
   const calendar = new Calendar(grid, {
     ...printSettings.callbacks,
-    plugins: [resolveFcTheme(settings.theme)],
+    plugins: [resolveFcTheme(settings.theme), dayGridPlugin, listPlugin, timeGridPlugin],
     ...strictMonthOptions(settings.strictMonth),
     initialView: calendarView(settings),
     ...readOnlyToolbar(),
@@ -290,7 +266,6 @@ function initCalendar(): void {
     editable: false,
     selectable: false,
     dayMaxEvents: true,
-    locale: (window.CRM?.lang as string) || "en",
     timeZone: settings.timeZone || "local",
     noEventsText: t("Nothing is on the calendar for this period."),
     events: (info, success, failure) => {
@@ -316,9 +291,12 @@ function initCalendar(): void {
   window.CRM.fullcalendar = calendar;
 
   hidden = initLegendToggles((nowHidden) => {
-    for (const event of calendar.getEvents()) {
-      event.setProp("display", nowHidden.has(calendarKey(event.extendedProps)) ? "none" : "auto");
-    }
+    calendar.batchRendering(() => {
+      for (const event of calendar.getEvents()) {
+        const display = nowHidden.has(calendarKey(event.extendedProps)) ? "none" : "auto";
+        if (event.display !== display) event.setProp("display", display);
+      }
+    });
   });
 
   wireDetailClose();

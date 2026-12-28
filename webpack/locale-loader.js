@@ -168,19 +168,9 @@ async function loadLocaleFiles(localeConfig) {
       );
     }
 
-    // Resolve the FullCalendar locale code from localeConfig.
-    // calendar modules (event-calendars.js, external-calendar.js) read
-    // window.CRM.fcLocaleCode and dynamically import the locale chunk.
-    // Honours the fullCalendarLocale override (e.g. pt-br vs pt) and
-    // lowercases the language code to match fullcalendar/locales/<dir> names.
-    // Set to empty string for locales with no FC equivalent (fullCalendar: false)
-    // or for English (built-in default; no locales/en directory).
-    if (localeConfig.fullCalendar) {
-      const code = (localeConfig.fullCalendarLocale || localeConfig.languageCode).toLowerCase();
-      window.CRM.fcLocaleCode = code === "en" ? "" : code;
-    } else {
-      window.CRM.fcLocaleCode = "";
-    }
+    window.CRM.fcLocaleCode = localeConfig.fullCalendar
+      ? (localeConfig.fullCalendarLocale || localeConfig.languageCode).toLowerCase()
+      : "";
 
     // Wait for all locale files to load
     await Promise.all(promises);

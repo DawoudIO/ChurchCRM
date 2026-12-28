@@ -1,7 +1,8 @@
 // FullCalendar v7 — bundled via webpack (ESM imports) for the public (unauthenticated) calendar.
-// temporal-polyfill must come first: it sets globalThis.Temporal, which FC reads at module load.
-import "temporal-polyfill/global";
-import { Calendar } from "fullcalendar/all";
+import { Calendar } from "fullcalendar";
+import dayGridPlugin from "fullcalendar/daygrid";
+import listPlugin from "fullcalendar/list";
+import timeGridPlugin from "fullcalendar/timegrid";
 import "fullcalendar/skeleton.css";
 import { applyFcLocale } from "./common/fc-locale";
 import { calendarPrintSettings, strictMonthOptions } from "./common/fc-strict-month";
@@ -18,7 +19,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const printSettings = calendarPrintSettings(grid, args);
     window.CRM.fullcalendar = new Calendar(grid, {
       ...printSettings.callbacks,
-      plugins: [resolveFcTheme(args.theme)],
+      plugins: [resolveFcTheme(args.theme), dayGridPlugin, listPlugin, timeGridPlugin],
       ...strictMonthOptions(args.strictMonth),
       initialView: calendarView(args),
       ...readOnlyToolbar(),
@@ -26,7 +27,6 @@ document.addEventListener("DOMContentLoaded", () => {
       selectable: false,
       editable: false,
       selectMirror: true,
-      locale: window.CRM.lang || "en",
       timeZone: timeZone,
       eventSources: [eventSource],
       eventClick: (info) => {

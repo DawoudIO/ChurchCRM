@@ -1,6 +1,6 @@
-// temporal-polyfill must come first: it sets globalThis.Temporal, which FC reads at module load.
-import "temporal-polyfill/global";
-import { Calendar } from "fullcalendar/all";
+import { Calendar } from "fullcalendar";
+import dayGridPlugin from "fullcalendar/daygrid";
+import listPlugin from "fullcalendar/list";
 import "fullcalendar/skeleton.css";
 import { resolveFcTheme } from "./common/fc-theme";
 import "./calendar-print.css";
@@ -62,14 +62,13 @@ function initPrintView() {
   const calendarIds = args.calendars ? Promise.resolve(args.calendars) : allCalendarIds();
 
   const calendar = new Calendar(document.getElementById("calendarPrintGrid"), {
-    plugins: [resolveFcTheme(args.theme)],
+    plugins: [resolveFcTheme(args.theme), dayGridPlugin, listPlugin],
     ...strictMonthOptions(args.strict),
     initialView: args.view === "list" ? "listMonth" : "dayGridMonth",
     initialDate: `${args.month}-01`,
     // A printed sheet has no "today": keep the marker off every month.
     now: "1900-01-01",
     timeZone: args.timeZone,
-    locale: window.CRM.lang || "en",
     headerToolbar: false,
     height: "auto",
     // Wider than the default so a whole month fits one landscape sheet.

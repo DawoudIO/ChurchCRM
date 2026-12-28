@@ -1,7 +1,9 @@
 // FullCalendar v7 — bundled via webpack (ESM imports).
-// temporal-polyfill must come first: it sets globalThis.Temporal, which FC reads at module load.
-import "temporal-polyfill/global";
-import { Calendar } from "fullcalendar/all";
+import { Calendar } from "fullcalendar";
+import dayGridPlugin from "fullcalendar/daygrid";
+import interactionPlugin from "fullcalendar/interaction";
+import listPlugin from "fullcalendar/list";
+import timeGridPlugin from "fullcalendar/timegrid";
 import "fullcalendar/skeleton.css";
 import { alertAction, confirmAction } from "./common/confirm-action";
 import { copyText } from "./common/copy-to-clipboard";
@@ -64,26 +66,14 @@ window.moveEventModal = {
       }),
     });
   },
-  // Format a FullCalendar event Date for display in the church's wall-clock.
-  // FullCalendar uses "marker" Dates: a JS Date whose UTC components encode
-  // the wall-clock time in the calendar's configured timezone (so a 10 PM
-  // Detroit event has start.getUTCHours() === 22, regardless of browser tz).
-  // Read those UTC components verbatim with `timeZone: "UTC"` so the modal
-  // mirrors the time the calendar grid displays. Using `timeZone: sTimeZone`
-  // would re-apply the offset and shift the display by the church's UTC
-  // offset (e.g. 10 PM → 6 PM on EDT calendars).
-  formatChurchDate: (date) => {
-    if (!(date instanceof Date)) return "";
-    return new Intl.DateTimeFormat(undefined, {
-      timeZone: "UTC",
+  formatChurchDate: (date) =>
+    window.CRM.fullcalendar.formatDate(date, {
       year: "numeric",
       month: "numeric",
       day: "numeric",
       hour: "numeric",
       minute: "2-digit",
-      hour12: true,
-    }).format(date);
-  },
+    }),
   handleEventDrop: (info) => {
     const event = info.event;
     const revertFunc = info.revert;
@@ -633,30 +623,6 @@ function initializeCalendar() {
   const initialView = userSettings.view || calendarView(calendarSettings);
   const activeTheme = resolveFcTheme(calendarSettings.theme);
 
-  // FullCalendar's "today" highlight is computed from `now`. Default `now` is
-  // the actual current moment, but FC reads its date components in a way that
-  // can fall back to browser-local — so a PST admin sees April 24 highlighted
-  // even when it's already April 25 in the church's tz. Build a Date whose
-  // local components match the church's wall-clock right now: pulled from
-  // Intl with timeZone so getDate()/getHours() reflect the church's "today".
-  const churchNow = (() => {
-    const tz = window.CRM.calendarJSArgs.sTimeZone;
-    if (!tz) return new Date();
-    const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone: tz,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: false,
-    }).formatToParts(new Date());
-    const get = (type) => parts.find((p) => p.type === type)?.value || "00";
-    const hh = get("hour") === "24" ? "00" : get("hour");
-    return new Date(`${get("year")}-${get("month")}-${get("day")}T${hh}:${get("minute")}:${get("second")}`);
-  })();
-
   const grid = document.getElementById("calendar");
   const printSettings = calendarPrintSettings(grid, window.CRM.calendarJSArgs, true);
   calendarPrintSourceState = printSettings;
@@ -678,11 +644,9 @@ function initializeCalendar() {
   };
   window.CRM.fullcalendar = new Calendar(grid, {
     ...printSettings.callbacks,
-    plugins: [activeTheme],
+    plugins: [activeTheme, dayGridPlugin, listPlugin, timeGridPlugin, interactionPlugin],
     ...strictMonthOptions(window.CRM.calendarJSArgs.strictMonth),
-    locale: window.CRM.lang || "en",
     timeZone: window.CRM.calendarJSArgs.sTimeZone || "local",
-    now: churchNow,
     initialView,
     buttons: {
       printCalendar: {
@@ -731,7 +695,7 @@ function initializeCalendar() {
     eventResize: window.moveEventModal.handleEventResize,
     selectMirror: true,
     select: window.showNewEventForm,
-    eventClassNames: () => ["crm-calendar-print-event"],
+    eventClass: "crm-calendar-print-event",
     eventClick: (info) => {
       const eventData = info.event;
       const jsEvent = info.jsEvent;
@@ -753,7 +717,7 @@ function initializeCalendar() {
         window.CRM.notify(parts.join(" · "), { type: "info", delay: 10000, close: true });
       }
     },
-    eventContent: (info) => pinnedEventContent(info),
+    eventContent: calendarEventContent,
     eventDidMount: (info) => {
       const pins = info.event.extendedProps.pinnedCalendars;
       const names = Array.isArray(pins) ? pins.map((pin) => pin.name).filter(Boolean) : [];
@@ -764,7 +728,6 @@ function initializeCalendar() {
       } else if (label) {
         info.el.setAttribute("title", label);
       }
-      showEventLocation(info, location);
     },
     eventsSet: () => {
       // After this render, so setProp/setExtendedProp are not called mid-render.
@@ -799,8 +762,11 @@ function initializeCalendar() {
         return;
       }
       lastMobile = nowMobile;
-      window.CRM.fullcalendar.setOption("headerToolbar", nowMobile ? mobileHeaderToolbar : desktopHeaderToolbar);
-      window.CRM.fullcalendar.setOption("footerToolbar", nowMobile ? mobileFooterToolbar : false);
+      const calendar = window.CRM.fullcalendar;
+      calendar.batchRendering(() => {
+        calendar.setOption("headerToolbar", nowMobile ? mobileHeaderToolbar : desktopHeaderToolbar);
+        calendar.setOption("footerToolbar", nowMobile ? mobileFooterToolbar : false);
+      });
     }, 200);
   };
   window.addEventListener("resize", window.CRM._calendarResizeHandler);
@@ -932,7 +898,7 @@ function calendarPinFromEvent(event) {
   return {
     id: props.calendarId,
     name: getLocalizedCalendarName(props.calendarName || ""),
-    color: props.calendarColor || event.backgroundColor || "#206bc4",
+    color: props.calendarColor || event.color || "#206bc4",
   };
 }
 
@@ -973,66 +939,65 @@ function collapsePinnedCalendarEvents() {
     }
   }
 
-  for (const group of groups.values()) {
-    const pins = [];
-    const seen = new Set();
-    for (const event of group) {
-      const pin = calendarPinFromEvent(event);
-      const pinKey = String(pin.id ?? "");
-      if (pinKey === "" || seen.has(pinKey)) {
-        continue;
+  calendar.batchRendering(() => {
+    for (const group of groups.values()) {
+      const pins = [];
+      const seen = new Set();
+      for (const event of group) {
+        const pin = calendarPinFromEvent(event);
+        const pinKey = String(pin.id ?? "");
+        if (pinKey === "" || seen.has(pinKey)) {
+          continue;
+        }
+        seen.add(pinKey);
+        pins.push(pin);
       }
-      seen.add(pinKey);
-      pins.push(pin);
-    }
 
-    const keep = group[0];
-    const current = JSON.stringify(keep.extendedProps.pinnedCalendars || []);
-    if (current !== JSON.stringify(pins)) {
-      keep.setExtendedProp("pinnedCalendars", pins);
-    }
-    if (keep.display === "none") {
-      keep.setProp("display", "auto");
-    }
-    for (let i = 1; i < group.length; i++) {
-      if (group[i].display !== "none") {
-        group[i].setProp("display", "none");
+      const keep = group[0];
+      const current = JSON.stringify(keep.extendedProps.pinnedCalendars || []);
+      if (current !== JSON.stringify(pins)) {
+        keep.setExtendedProp("pinnedCalendars", pins);
+      }
+      if (keep.display === "none") {
+        keep.setProp("display", "auto");
+      }
+      for (let i = 1; i < group.length; i++) {
+        if (group[i].display !== "none") {
+          group[i].setProp("display", "none");
+        }
       }
     }
-  }
+  });
 }
 
-// Day and list views have room for the location under the title; month and week do not.
-function showEventLocation(info, location) {
-  if (!location || !/^(timeGridDay|list)/.test(info.view.type)) return;
-  const title = info.el.querySelector(".fc-list-event-title, .fc-event-title");
-  if (!title) return;
-  const line = document.createElement("div");
-  line.className = "crm-cal-event-location small";
-  const icon = document.createElement("i");
-  icon.className = "fa-solid fa-location-dot me-1";
-  line.append(icon, location);
-  title.appendChild(line);
-}
-
-function pinnedEventContent(info) {
+function calendarEventContent(info) {
+  const location = /^(timeGridDay|list)/.test(info.view.type) && info.event.extendedProps.location;
   const pins = info.event.extendedProps.pinnedCalendars;
   const named = Array.isArray(pins) ? pins.filter((pin) => pin.name) : [];
-  if (named.length < 2) {
+  if (!location && named.length < 2) {
     return true;
   }
 
   const nodes = [];
   if (info.timeText) {
     const time = document.createElement("span");
-    time.className = "fc-event-time";
+    time.className = info.timeClass;
     time.textContent = info.timeText;
     nodes.push(time);
   }
   const title = document.createElement("span");
-  title.className = "fc-event-title";
+  title.className = info.titleClass;
   title.textContent = info.event.title;
   nodes.push(title);
+  if (location) {
+    const line = document.createElement("span");
+    line.className = "crm-cal-event-location d-block small";
+    const icon = document.createElement("i");
+    icon.className = "fa-solid fa-location-dot me-1";
+    line.append(icon, location);
+    title.appendChild(line);
+  }
+  if (named.length < 2) return { domNodes: nodes };
 
   const marks = document.createElement("span");
   marks.className = "crm-cal-pin-marks";
