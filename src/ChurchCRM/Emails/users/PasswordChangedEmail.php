@@ -23,7 +23,7 @@ final class PasswordChangedEmail extends BaseUserEmail
 
     protected function buildMessageBody(): string
     {
-        return gettext('Your ChurchCRM password has been changed.') . ' ' . gettext('If you did not make this change, contact your ChurchCRM administrator immediately.');
+        return gettext('Your ChurchCRM password has been changed') . '. ' . gettext('If you did not make this change, contact your ChurchCRM administrator immediately.');
     }
 
     protected function getButtonText(): string
