@@ -27,6 +27,21 @@ function isForcePropertyName(nameNode) {
     return false;
 }
 
+function isRequestBody(object) {
+    const parent = object.parent;
+    const call = ts.isPropertyAssignment(parent) ? parent.parent.parent : parent;
+    if (!ts.isCallExpression(call) || !ts.isPropertyAccessExpression(call.expression)) return false;
+    const { expression, name } = call.expression;
+    if (!ts.isIdentifier(expression) || expression.text !== 'cy' || name.text !== 'request') return false;
+
+    return call.arguments[2] === object
+        || (ts.isPropertyAssignment(parent) && isBodyPropertyName(parent.name) && call.arguments[0] === parent.parent);
+}
+
+function isBodyPropertyName(name) {
+    return (ts.isIdentifier(name) || ts.isStringLiteral(name)) && name.text === 'body';
+}
+
 function countForceTrueOptions(source, filePath = 'file.ts') {
     const ext = path.extname(filePath).toLowerCase();
     const scriptKind = ext === '.ts' || ext === '.mts' || ext === '.cts' ? ts.ScriptKind.TS : ts.ScriptKind.JS;
@@ -37,7 +52,8 @@ function countForceTrueOptions(source, filePath = 'file.ts') {
         if (
             ts.isPropertyAssignment(node) &&
             isForcePropertyName(node.name) &&
-            node.initializer.kind === ts.SyntaxKind.TrueKeyword
+            node.initializer.kind === ts.SyntaxKind.TrueKeyword &&
+            !isRequestBody(node.parent)
         ) {
             count++;
         }

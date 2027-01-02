@@ -32,6 +32,15 @@ test('ignores force: true inside comments, strings, templates, ternaries, and no
     assert.equal(countForceTrueOptions(sample, 'sample.js'), 0);
 });
 
+test('ignores request bodies carrying the timer-job force flag', () => {
+    const sample = `
+        cy.request('POST', '/api/background/timerjobs', { force: true });
+        cy.request({ method: 'POST', url: '/api/background/timerjobs', body: { force: true } });
+        cy.get('#submit').click({ force: true });
+    `;
+    assert.equal(countForceTrueOptions(sample, 'sample.js'), 1);
+});
+
 test('handles regex literals, division after calls, and block-followed regex correctly', () => {
     const sample = `
         const token = html.match(/name="csrf_token" value="([^"]+)"/);
