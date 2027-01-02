@@ -42,6 +42,14 @@ backup=$1
 set -a
 . ./.env
 set +a
+if [ -n "${CHURCHCRM_BACKUP_DIR:-}" ]; then
+    case "$CHURCHCRM_BACKUP_DIR" in
+        /*) ;;
+        *) untouched 'CHURCHCRM_BACKUP_DIR must be an absolute host path.' ;;
+    esac
+    [ -d "$CHURCHCRM_BACKUP_DIR" ] && [ -w "$CHURCHCRM_BACKUP_DIR" ] && [ -x "$CHURCHCRM_BACKUP_DIR" ] \
+        || untouched "CHURCHCRM_BACKUP_DIR is unavailable or not writable: $CHURCHCRM_BACKUP_DIR"
+fi
 db=$CHURCHCRM_DB_NAME
 scratch=${db}_restore_check
 
@@ -283,7 +291,7 @@ case $live_schema in
     *) untouched 'The live database could not be checked, so nothing was changed.' ;;
 esac
 
-safety=backups/pre-restore-$(date +%Y%m%d-%H%M%S)
+safety=${CHURCHCRM_BACKUP_DIR:-backups}/pre-restore-$(date +%Y%m%d-%H%M%S)
 stamp=$safety
 copy=1
 while [ -e "$safety" ]; do

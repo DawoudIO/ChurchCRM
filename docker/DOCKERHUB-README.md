@@ -26,6 +26,10 @@ That stack runs MariaDB 11.4 in its own container (reachable only on the compose
 
 To upgrade, back up with `backup.sh`, change `CHURCHCRM_VERSION`, then `docker compose up -d`. To roll back, set the previous version, restore the backup with `restore.sh`, then `docker compose up -d`.
 
+Set `CHURCHCRM_BACKUP_DIR` in the production stack's `.env` to an existing private, writable directory on the Docker host, such as `/mnt/backup-drive/churchcrm`. Both routine backups and pre-restore safety copies go there. The default is `backups/` beside `compose.yaml`. To choose a destination for one backup, run `./backup.sh /path/to/backup-folder`.
+
+Expense attachments are stored in MariaDB and travel with the database volume across upgrades. The backup includes them in `database.sql`. To retain original Canadian tax receipt PDFs on production Docker, set **Report Settings → Receipt archive folder** to `/var/lib/churchcrm/receipts`. That folder lives on the `churchcrm-data` volume and is backed up as `receipts.tar.gz`.
+
 Full instructions, backup and upgrade procedure: https://docs.churchcrm.io/installation/docker
 
 ## Updating the database image

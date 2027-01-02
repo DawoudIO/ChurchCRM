@@ -483,6 +483,43 @@ test('a verified backup saves the live data, then replaces it and only adds rece
     assert.equal(again.status, 0, `the safety copy is itself a restorable backup: ${again.stderr}`);
 });
 
+test('scheduled backups and restore safety copies use the configured host directory', { skip }, (t) => {
+    const { stack, run } = fixture(t);
+    const drive = path.join(path.dirname(stack), 'Backup Drive');
+    fs.mkdirSync(drive);
+    fs.appendFileSync(path.join(stack, '.env'), `CHURCHCRM_BACKUP_DIR='${drive}'\n`);
+
+    const result = run('backup.sh');
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(index(result.calls, /mariadb-dump .*--hex-blob/) >= 0, 'binary attachments are dumped as hex');
+    const [backup] = fs.readdirSync(drive);
+    assert.match(backup, /^\d{8}-\d{6}$/);
+    assert.ok(fs.existsSync(path.join(drive, backup, 'SHA256SUMS')));
+
+    const restore = run('restore.sh', path.join(drive, backup));
+    assert.equal(restore.status, 0, restore.stderr);
+    const safety = fs.readdirSync(drive).find((entry) => entry.startsWith('pre-restore-'));
+    assert.ok(safety);
+    assert.ok(fs.existsSync(path.join(drive, safety, 'SHA256SUMS')));
+    assert.equal(fs.existsSync(path.join(stack, 'backups')), false);
+});
+
+test('an unavailable backup drive stops backup and restore before touching Docker', { skip }, (t) => {
+    const { stack, run, backup } = fixture(t);
+    const drive = path.join(path.dirname(stack), 'missing drive', 'churchcrm');
+    fs.appendFileSync(path.join(stack, '.env'), `CHURCHCRM_BACKUP_DIR='${drive}'\n`);
+    for (const args of [['backup.sh'], ['restore.sh', backup()]]) {
+        const result = run(...args);
+        assert.notEqual(result.status, 0);
+        assert.match(result.stderr, /CHURCHCRM_BACKUP_DIR is unavailable or not writable/);
+        assert.deepEqual(result.calls, []);
+    }
+    assert.equal(fs.existsSync(drive), false);
+    const explicit = run('backup.sh', 'manual');
+    assert.equal(explicit.status, 0, explicit.stderr);
+    assert.ok(fs.existsSync(path.join(stack, 'manual', 'SHA256SUMS')));
+});
+
 test('backup stops web before the dump and restarts it after every file read', { skip }, (t) => {
     const { stack, run } = fixture(t, { FAKE_IMAGE_EXISTS: '1' });
     const result = run('backup.sh', 'nightly');

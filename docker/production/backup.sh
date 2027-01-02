@@ -5,7 +5,7 @@
 # restore.sh restores it.
 #
 # Usage, from the folder that holds compose.yaml and .env:
-#   ./backup.sh [FOLDER]                       default: backups/<date>-<time>
+#   ./backup.sh [FOLDER]                       default: ${CHURCHCRM_BACKUP_DIR:-backups}/<date>-<time>
 #   ./backup.sh --missing-schema [FOLDER]
 #
 # restore.sh passes --missing-schema when the destination has no config_cfg
@@ -82,11 +82,25 @@ else
     owns_lock=1
 fi
 
-target=${1:-backups/$(date +%Y%m%d-%H%M%S)}
-if [ -e "$target" ] && [ -n "$(ls -A "$target")" ]; then
-    fail "$target already exists and is not empty."
+if [ "$#" -gt 1 ]; then
+    fail 'Usage: ./backup.sh [FOLDER]'
 fi
-mkdir -p "$target"
+if [ -n "${CHURCHCRM_BACKUP_DIR:-}" ] && { [ -z "${1:-}" ] || [ "$owns_lock" = 0 ]; }; then
+    case "$CHURCHCRM_BACKUP_DIR" in
+        /*) ;;
+        *) fail 'CHURCHCRM_BACKUP_DIR must be an absolute host path.' ;;
+    esac
+    [ -d "$CHURCHCRM_BACKUP_DIR" ] && [ -w "$CHURCHCRM_BACKUP_DIR" ] && [ -x "$CHURCHCRM_BACKUP_DIR" ] \
+        || fail "CHURCHCRM_BACKUP_DIR is unavailable or not writable: $CHURCHCRM_BACKUP_DIR"
+    target=${1:-$CHURCHCRM_BACKUP_DIR/$(date +%Y%m%d-%H%M%S)}
+    mkdir "$target"
+else
+    target=${1:-backups/$(date +%Y%m%d-%H%M%S)}
+    if [ -e "$target" ] && [ -n "$(ls -A "$target")" ]; then
+        fail "$target already exists and is not empty."
+    fi
+    mkdir -p "$target"
+fi
 # Removed only once SHA256SUMS is written: restore.sh refuses a folder that still has it.
 : > "$target/BACKUP-INCOMPLETE"
 
@@ -212,7 +226,7 @@ fi
 
     docker compose exec -T db \
     mariadb-dump --defaults-extra-file=/tmp/churchcrm-backup.cnf \
-    --single-transaction --routines --events --triggers \
+    --single-transaction --routines --events --triggers --hex-blob \
     "$CHURCHCRM_DB_NAME" > "$target/database.sql"
 # A restore started in ChurchCRM during the dump leaves its record in it.
 if grep -q '^CREATE TABLE `crmrb__state`' "$target/database.sql"; then

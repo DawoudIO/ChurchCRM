@@ -169,6 +169,18 @@ async function main() {
     web(`printf person > Images/Person/1.jpg; printf family > Images/Family/1.jpg; printf signature > Images/TaxSignatures/signature.png;`
         + ` printf logo > Images/church-logo.png; printf letterhead > Images/church-letterhead.png;`
         + ` mkdir -p -m 700 ${receipts}/2026; printf receipt > ${receipts}/2026/R-1.pdf`);
+    const hasExpenseReceipts = sql("SHOW TABLES LIKE 'expense_receipt_ercp'") === 'expense_receipt_ercp';
+    const expenseReceiptHash = () => sql("SELECT SHA2(ercp_Content, 256) FROM expense_receipt_ercp WHERE ercp_Name = 'lifecycle.pdf'");
+    let originalHash;
+    if (hasExpenseReceipts) {
+        sql('SET @receipt = REPEAT(0x2550444600000A1A275C80FF00, 403298);'
+            + ' INSERT INTO expense_exp (exp_Date, exp_Payee, exp_ecat_ID, exp_Amount, exp_CreatedDate, exp_EnteredBy)'
+            + " VALUES ('2026-06-15', 'Lifecycle', 1, 12.50, NOW(), 1);"
+            + ' INSERT INTO expense_receipt_ercp (ercp_exp_ID, ercp_Name, ercp_Type, ercp_Size, ercp_Content)'
+            + " VALUES (LAST_INSERT_ID(), 'lifecycle.pdf', 'application/pdf', OCTET_LENGTH(@receipt), @receipt)");
+        originalHash = expenseReceiptHash();
+        check('the expense attachment was saved', /^[a-f0-9]{64}$/.test(originalHash));
+    }
     const kept = people();
     const backup = runSh(['backup.sh', 'backups/gate']);
     check('backup.sh succeeds on the shipped stack', backup.status === 0, backup.stderr);
@@ -191,6 +203,10 @@ async function main() {
     check('uploads survive the replacement',
         web(`cat Images/Family/1.jpg Images/TaxSignatures/signature.png Images/church-logo.png Images/church-letterhead.png ${receipts}/2026/R-1.pdf`)
             === 'familychangednewlogoletterheadreceipt');
+    if (hasExpenseReceipts) {
+        check('the expense attachment survives container replacement', expenseReceiptHash() === originalHash);
+        sql("DELETE FROM expense_receipt_ercp WHERE ercp_Name = 'lifecycle.pdf'");
+    }
     const replaced = await request('');
     check('the setup wizard stays closed after the replacement',
         replaced.status === 302 && !(replaced.headers.get('location') || '').includes('/setup'));
@@ -209,6 +225,9 @@ async function main() {
     check('the files are the backed-up ones',
         web('cat Images/Person/1.jpg Images/Family/1.jpg Images/TaxSignatures/signature.png Images/church-logo.png Images/church-letterhead.png')
             === 'personfamilysignaturelogoletterhead');
+    if (hasExpenseReceipts) {
+        check('the expense attachment is restored byte for byte from the database dump', expenseReceiptHash() === originalHash);
+    }
     check('issued receipts are kept', web(`cat ${receipts}/2026/R-1.pdf`) === 'receipt');
     const safety = fs.readdirSync(path.join(directory, 'backups')).find((name) => name.startsWith('pre-restore-'));
     check('the data from before the restore is saved, with the row added after the backup',
