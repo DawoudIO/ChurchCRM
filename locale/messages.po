@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-02 16:28+0000\n"
+"POT-Creation-Date: 2027-01-02 18:22+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -745,6 +745,10 @@ msgstr ""
 
 #, php-format
 msgid "%s's Account"
+msgstr ""
+
+#, php-format
+msgid "%s, Nominatim as backup"
 msgstr ""
 
 #, php-format
@@ -3449,9 +3453,6 @@ msgid "Blank"
 msgstr ""
 
 msgid "Blank lines and names already on this list are skipped."
-msgstr ""
-
-msgid "Blank saves keep the stored key; remove LocationIQ from Geocoding service or clear the key via the config API (clear: true) to disable it."
 msgstr ""
 
 #. Context: family_property
@@ -7471,6 +7472,10 @@ msgstr ""
 msgid "Email Users When Their Account Is Deleted"
 msgstr ""
 
+#, php-format
+msgid "Email added: %s"
+msgstr ""
+
 msgid "Email address"
 msgstr ""
 
@@ -7501,6 +7506,14 @@ msgstr ""
 
 #, php-format
 msgid "Email changed by an administrator from %1$s to %2$s"
+msgstr ""
+
+#, php-format
+msgid "Email changed from %1$s to %2$s"
+msgstr ""
+
+#, php-format
+msgid "Email changed via the Member Portal from %1$s to %2$s"
 msgstr ""
 
 msgid "Email code"
@@ -7559,6 +7572,10 @@ msgid "Email preview"
 msgstr ""
 
 msgid "Email problem"
+msgstr ""
+
+#, php-format
+msgid "Email removed: %s"
 msgstr ""
 
 msgid "Email sending is not enabled. Configure SMTP settings and enable email before sending."
@@ -12700,18 +12717,6 @@ msgstr ""
 msgid "Location & Contact Information"
 msgstr ""
 
-msgid "LocationIQ (worldwide, API key), Nominatim as backup"
-msgstr ""
-
-msgid "LocationIQ (worldwide, requires an API key) and Nominatim work worldwide."
-msgstr ""
-
-msgid "LocationIQ API Key"
-msgstr ""
-
-msgid "LocationIQ is skipped when sLocationIQApiKey is empty."
-msgstr ""
-
 msgid "Locked"
 msgstr ""
 
@@ -16004,9 +16009,6 @@ msgid "Optional"
 msgstr ""
 
 msgid "Optional - only required if OpenLP authentication is enabled"
-msgstr ""
-
-msgid "Optional API key for LocationIQ forward geocoding (free tier at locationiq.com)."
 msgstr ""
 
 msgid "Optional Settings"
@@ -22184,7 +22186,15 @@ msgid "The earlier envelope number is now assigned to someone else."
 msgstr ""
 
 #, php-format
+msgid "The email address %2$s was removed from your record at %1$s."
+msgstr ""
+
+#, php-format
 msgid "The email address %2$s was removed from your record at %1$s. You have been signed out of the Member Portal on every device."
+msgstr ""
+
+#, php-format
+msgid "The email address on your record at %1$s was changed from %2$s to %3$s."
 msgstr ""
 
 #, php-format
